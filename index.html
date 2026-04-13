@@ -1,0 +1,1261 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Как ИИ повлиял на рынок труда</title>
+  <!-- Chart.js подключаем из интернета (CDN). Без интернета графики не загрузятся. -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #0f1419;
+      --bg-card: #1a2332;
+      --text: #e8eef5;
+      --text-muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #a78bfa;
+      --border: #2d3a4f;
+      --shadow: rgba(0, 0, 0, 0.45);
+      --chart-grid: rgba(148, 163, 184, 0.15);
+      --danger: #f87171;
+      --success: #4ade80;
+      /* Минимальный размер зоны нажатия для пальца по рекомендациям доступности */
+      --tap-min: 44px;
+      /* Отступы от безопасной зоны экрана, вырезы на телефонах */
+      --safe-left: env(safe-area-inset-left, 0px);
+      --safe-right: env(safe-area-inset-right, 0px);
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    /* Светлая тема: те же имена переменных (--bg и т.д.), но другие значения */
+    body.theme-light {
+      --bg: #f1f5f9;
+      --bg-card: #ffffff;
+      --text: #0f172a;
+      --text-muted: #64748b;
+      --accent: #0284c7;
+      --accent-2: #7c3aed;
+      --border: #e2e8f0;
+      --shadow: rgba(15, 23, 42, 0.12);
+      --chart-grid: rgba(100, 116, 139, 0.2);
+    }
+
+    /* Селектор со звёздочкой означает все элементы сразу, отступы и рамка входят в ширину блока, так проще вёрстка */
+    * {
+      box-sizing: border-box;
+    }
+
+    /* На iOS не даём браузеру самовольно менять кегль мелкого текста */
+    html {
+      -webkit-text-size-adjust: 100%;
+      text-size-adjust: 100%;
+    }
+
+    /* Базовые шрифты и цвета всей страницы, берутся из переменных вроде --bg */
+    body {
+      margin: 0;
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      transition: background 0.35s ease, color 0.35s ease;
+      overflow-x: hidden;
+    }
+
+    /* @keyframes задаёт сценарий анимации от невидимого состояния к видимому на месте */
+    @keyframes fadeUp {
+      from {
+        opacity: 0;
+        transform: translateY(16px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .animate-in {
+      animation: fadeUp 0.7s ease forwards;
+    }
+
+    /* delay значит карточки появляются не сразу, а с небольшой задержкой, эффект лесенки */
+    .delay-1 { animation-delay: 0.1s; opacity: 0; }
+    .delay-2 { animation-delay: 0.2s; opacity: 0; }
+    .delay-3 { animation-delay: 0.3s; opacity: 0; }
+    .delay-4 { animation-delay: 0.4s; opacity: 0; }
+
+    /* Шапка сайта: flex раскладывает логотип и кнопку темы по краям */
+    .site-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      padding: calc(0.75rem + var(--safe-top)) max(1rem, var(--safe-right)) calc(0.75rem + var(--safe-bottom)) max(1rem, var(--safe-left));
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: color-mix(in srgb, var(--bg) 92%, transparent);
+      /* Лёгкое размытие фона под шапкой (красиво, когда скроллишь страницу) */
+      backdrop-filter: blur(10px);
+    }
+
+    /* Надпись слева в шапке */
+    .logo {
+      font-weight: 700;
+      font-size: 1rem;
+      color: var(--accent);
+    }
+
+    /* Кнопка смены темы */
+    .theme-btn {
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--text);
+      padding: 0.55rem 1.1rem;
+      min-height: var(--tap-min);
+      border-radius: 999px;
+      font-size: clamp(0.85rem, 2.8vw, 0.95rem);
+      transition: transform 0.15s ease, box-shadow 0.2s;
+      touch-action: manipulation;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      .theme-btn:hover {
+        transform: scale(1.03);
+        box-shadow: 0 4px 14px var(--shadow);
+      }
+    }
+
+    /* main это основное содержимое, max-width не даёт тексту растянуться слишком широко на больших мониторах */
+    main {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 1.5rem max(1rem, var(--safe-right)) max(3rem, calc(1.5rem + var(--safe-bottom))) max(1rem, var(--safe-left));
+    }
+
+    /* Очень широкие экраны и интерактивные доски: чуть шире колонка контента */
+    @media (min-width: 1400px) {
+      main {
+        max-width: min(1320px, 92vw);
+      }
+    }
+
+    @media (min-width: 1920px) {
+      main {
+        max-width: min(1500px, 88vw);
+      }
+    }
+
+    /* Блок вступления: большой заголовок темы и 1–2 абзаца текста */
+    .hero {
+      display: grid;
+      gap: 1rem;
+      padding: clamp(1.25rem, 4vw, 2.5rem) 0 clamp(1.25rem, 3vw, 2rem);
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 2rem;
+    }
+
+    .hero h1 {
+      margin: 0;
+      font-size: clamp(1.45rem, 5vw + 0.5rem, 2.6rem);
+      line-height: 1.2;
+      background: linear-gradient(120deg, var(--accent), var(--accent-2));
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+
+    .hero p {
+      margin: 0;
+      max-width: 65ch;
+      color: var(--text-muted);
+      font-size: clamp(0.95rem, 2.2vw, 1.15rem);
+    }
+
+    /* Телефон в альбомной ориентации: меньше вертикальных отступов hero */
+    @media (max-height: 480px) and (orientation: landscape) {
+      .hero {
+        padding: 0.85rem 0 1rem;
+        margin-bottom: 1rem;
+      }
+    }
+
+    /* Заголовки секций, например блок Графики и аналитика */
+    .section-title {
+      font-size: clamp(1.15rem, 2.8vw, 1.5rem);
+      margin: 0 0 1rem;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    /* display grid значит сетка, графики в колонки, на широком экране их две */
+    .charts-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: clamp(0.85rem, 2vw, 1.35rem);
+    }
+
+    /* Планшет и шире: две колонки графиков */
+    @media (min-width: 700px) {
+      .charts-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    /* Узкий телефон: одна колонка уже задана, minmax ноль помогает не вылезать за экран */
+    @media (max-width: 699px) {
+      .charts-grid {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
+
+    /* Одна часть проекта это заголовок, текст и два графика */
+    .charts-part {
+      margin-bottom: 2.5rem;
+      padding-bottom: 2rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .charts-part:last-of-type {
+      margin-bottom: 0;
+      padding-bottom: 0;
+      border-bottom: none;
+    }
+
+    .charts-part-title {
+      margin: 0 0 0.5rem;
+      font-size: clamp(1.05rem, 2.5vw, 1.3rem);
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .charts-part-intro {
+      margin: 0 0 1.15rem;
+      max-width: 72ch;
+      font-size: clamp(0.9rem, 2vw, 1.05rem);
+      color: var(--text-muted);
+      line-height: 1.55;
+    }
+
+    /* Карточка одного графика: фон, рамка, тень */
+    .chart-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 1rem 1rem 1.25rem;
+      box-shadow: 0 8px 30px var(--shadow);
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      transition: border-color 0.2s, transform 0.2s;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      .chart-card:hover {
+        border-color: color-mix(in srgb, var(--accent) 40%, var(--border));
+      }
+    }
+
+    .chart-card-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+
+    .chart-card h3 {
+      margin: 0;
+      font-size: clamp(0.9rem, 2.4vw, 1.05rem);
+      font-weight: 600;
+      flex: 1;
+      min-width: 0;
+      line-height: 1.35;
+    }
+
+    /* Кнопка увеличения графика */
+    .chart-actions {
+      display: flex;
+      flex-shrink: 0;
+      gap: 0.35rem;
+    }
+
+    .zoom-btn {
+      width: var(--tap-min);
+      height: var(--tap-min);
+      min-width: var(--tap-min);
+      min-height: var(--tap-min);
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--accent-2);
+      font-size: 1.05rem;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.2s, transform 0.15s;
+      touch-action: manipulation;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      .zoom-btn:hover {
+        background: color-mix(in srgb, var(--accent-2) 18%, transparent);
+        transform: scale(1.05);
+      }
+    }
+
+    /* Внутри фиксированная высота, иначе canvas графика прыгает при загрузке */
+    .chart-wrap {
+      position: relative;
+      width: 100%;
+      height: clamp(210px, 42vw, 300px);
+      max-height: 55vh;
+    }
+
+    /* Планшет: выше график, удобнее смотреть */
+    @media (min-width: 700px) and (max-width: 1199px) {
+      .chart-wrap {
+        height: clamp(240px, 36vw, 320px);
+        max-height: 50vh;
+      }
+    }
+
+    /* Интерактивная доска или большой монитор: крупная зона графика */
+    @media (min-width: 1200px) {
+      .chart-wrap {
+        height: clamp(280px, 28vw, 380px);
+        max-height: min(45vh, 420px);
+      }
+    }
+
+    @media (min-width: 1600px) {
+      .chart-wrap {
+        height: clamp(300px, 24vw, 440px);
+      }
+    }
+
+    @media (max-width: 480px) {
+      .chart-wrap {
+        height: clamp(200px, 48vw, 260px);
+      }
+    }
+
+    @media (max-height: 480px) and (orientation: landscape) {
+      .chart-wrap {
+        height: min(42vh, 220px);
+        max-height: 48vh;
+      }
+    }
+
+    .chart-analysis {
+      margin: 0;
+      font-size: clamp(0.85rem, 2.1vw, 0.95rem);
+      color: var(--text-muted);
+      line-height: 1.55;
+    }
+
+    /* Таблица с цифрами: overflow:auto даёт прокрутку, если строк много */
+    .chart-data-sheet {
+      margin-top: 0.65rem;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: auto;
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior-x: contain;
+      max-height: min(200px, 38vh);
+      font-size: clamp(0.72rem, 2vw, 0.82rem);
+    }
+
+    @media (min-width: 900px) {
+      .chart-data-sheet {
+        max-height: min(220px, 32vh);
+      }
+    }
+
+    .chart-data-sheet table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    .chart-data-sheet th,
+    .chart-data-sheet td {
+      padding: 0.45rem 0.55rem;
+      text-align: right;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .chart-data-sheet th:first-child,
+    .chart-data-sheet td:first-child {
+      text-align: left;
+      position: sticky;
+      left: 0;
+      background: var(--bg-card);
+      z-index: 1;
+    }
+
+    .chart-data-sheet tr:last-child td {
+      border-bottom: none;
+    }
+
+    .chart-data-sheet th {
+      color: var(--accent);
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .chart-data-caption {
+      margin: 0.35rem 0 0;
+      font-size: 0.72rem;
+      color: var(--text-muted);
+    }
+
+    /* Блок с карточками профессий внизу страницы */
+    .professions {
+      display: grid;
+      gap: 2rem;
+    }
+
+    .prof-block h2 {
+      margin: 0 0 1rem;
+      font-size: 1.15rem;
+    }
+
+    /* Карточки профессий тоже на CSS Grid, переносятся на новую строку сами */
+    .cards-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
+      gap: clamp(0.65rem, 1.5vw, 1rem);
+    }
+
+    @media (max-width: 480px) {
+      .cards-row {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (min-width: 900px) and (max-width: 1199px) {
+      .cards-row {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    /* Одна карточка профессии */
+    .prof-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1rem;
+      transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      .prof-card:hover {
+        transform: translateY(-4px);
+        box-shadow: 0 12px 28px var(--shadow);
+        border-color: color-mix(in srgb, var(--accent) 35%, var(--border));
+      }
+    }
+
+    @media (hover: none) {
+      .prof-card:active {
+        border-color: color-mix(in srgb, var(--accent) 35%, var(--border));
+      }
+    }
+
+    .prof-card h4 {
+      margin: 0 0 0.35rem;
+      font-size: 1rem;
+    }
+
+    .prof-card p {
+      margin: 0;
+      font-size: 0.85rem;
+      color: var(--text-muted);
+    }
+
+    .tag {
+      display: inline-block;
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      padding: 0.2rem 0.45rem;
+      border-radius: 6px;
+      margin-bottom: 0.4rem;
+      font-weight: 600;
+    }
+
+    /* Три цвета бейджей для плохого, хорошего и среднего варианта */
+    .tag-down { background: color-mix(in srgb, var(--danger) 22%, transparent); color: var(--danger); }
+    .tag-up { background: color-mix(in srgb, var(--success) 22%, transparent); color: var(--success); }
+    .tag-mid { background: color-mix(in srgb, var(--accent) 20%, transparent); color: var(--accent); }
+
+    /* Подвал страницы */
+    footer {
+      text-align: center;
+      padding: 2rem 1rem;
+      color: var(--text-muted);
+      font-size: 0.85rem;
+      border-top: 1px solid var(--border);
+      margin-top: 2rem;
+    }
+
+    /* Кнопка крестика закрытия, используется в окне увеличения графика */
+    .modal-close {
+      flex-shrink: 0;
+      width: max(44px, var(--tap-min));
+      height: max(44px, var(--tap-min));
+      min-width: var(--tap-min);
+      min-height: var(--tap-min);
+      border: none;
+      border-radius: 12px;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 1.4rem;
+      line-height: 1;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      .modal-close:hover {
+        background: color-mix(in srgb, var(--danger) 25%, var(--bg));
+      }
+    }
+
+    /* Полупрозрачный слой на весь экран поверх сайта (когда график увеличен) */
+    .zoom-overlay {
+      position: fixed;
+      inset: 0;
+      padding: max(0.75rem, var(--safe-top)) max(0.75rem, var(--safe-right)) max(0.75rem, var(--safe-bottom)) max(0.75rem, var(--safe-left));
+      background: rgba(0, 0, 0, 0.65);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 220;
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.25s ease, visibility 0.25s;
+    }
+
+    /* Класс is-open вешает JavaScript, когда окно показано */
+    .zoom-overlay.is-open {
+      opacity: 1;
+      visibility: visible;
+    }
+
+    /* Белая/тёмная карточка по центру с самим графиком */
+    .zoom-box {
+      background: var(--bg-card);
+      color: var(--text);
+      width: 100%;
+      max-width: min(960px, 100%);
+      max-height: min(92vh, 100dvh);
+      overflow: auto;
+      border-radius: 20px;
+      padding: 1rem 1.25rem 1.25rem;
+      box-shadow: 0 25px 60px rgba(0, 0, 0, 0.5);
+      border: 1px solid var(--border);
+      transform: scale(0.94) translateY(8px);
+      transition: transform 0.25s ease;
+    }
+
+    .zoom-overlay.is-open .zoom-box {
+      transform: scale(1) translateY(0);
+    }
+
+    .zoom-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+      margin-bottom: 0.75rem;
+    }
+
+    .zoom-head h2 {
+      margin: 0;
+      font-size: clamp(1rem, 2.2vw + 0.5rem, 1.5rem);
+    }
+
+    /* Место под большой canvas внутри всплывающего окна */
+    .zoom-chart-wrap {
+      position: relative;
+      height: min(52vh, 52dvh, 440px);
+      min-height: min(260px, 40dvh);
+    }
+
+    @media (max-width: 520px) {
+      .zoom-chart-wrap {
+        height: min(48vh, 48dvh, 400px);
+        min-height: 200px;
+      }
+    }
+
+    @media (min-width: 1200px) {
+      .zoom-chart-wrap {
+        height: min(50vh, 50dvh, 520px);
+        min-height: 320px;
+      }
+    }
+
+    .zoom-hint {
+      margin: 0.6rem 0 0;
+      font-size: clamp(0.8rem, 1.8vw, 0.95rem);
+      color: var(--text-muted);
+    }
+
+    /* Грубое нажатие: пальцем или стилусом на доске — кнопки не меньше минимума */
+    @media (pointer: coarse) {
+      :root {
+        --tap-min: 48px;
+      }
+
+      .theme-btn {
+        padding: 0.65rem 1.25rem;
+      }
+    }
+
+    /* Очень широкая доска: чуть крупнее основной текст секций */
+    @media (min-width: 1440px) {
+      .prof-block h2 {
+        font-size: clamp(1.15rem, 1.5vw, 1.35rem);
+      }
+
+      .prof-card h4 {
+        font-size: clamp(1rem, 1.2vw, 1.15rem);
+      }
+
+      .prof-card p {
+        font-size: clamp(0.9rem, 1.1vw, 1rem);
+      }
+    }
+  </style>
+</head>
+<!-- Тело страницы: всё, что видит пользователь в окне браузера -->
+<body>
+  <!-- Верхняя полоска: название проекта + кнопка темы -->
+  <header class="site-header">
+    <span class="logo">Практическая часть - Алекссандр Кириллов | 9 класс</span>
+    <!-- id нужен JavaScript-у: по нему находят кнопку и вешают обработчик клика -->
+    <button type="button" class="theme-btn" id="themeToggle" aria-label="Переключить тему">
+      Тема: тёмная | светлая
+    </button>
+  </header>
+
+  <!-- main, главная колонка контента, не шапка и не подвал -->
+  <main>
+    <!-- Hero: самый первый экран с заголовком темы -->
+    <section class="hero animate-in">
+      <h1>Как искусственный интеллект повлиял на рынок труда?</h1>
+      <p>
+        ИИ меняет то, какие навыки ценятся работодателями: часть задач автоматизируется, и появляются новые профессии связаные с данными, промптами и контролями алгоритмов.
+        Ниже я привёл наглядные графики составленные на анализе данных в промежутке с 2018 по 2025 год, и примеры профессий, чтобы увидеть тенденции в одном месте.
+      </p>
+    </section>
+
+    <!-- Секция с графиками, внутри две части по два графика -->
+    <section class="animate-in delay-1" aria-labelledby="charts-heading">
+      <!-- id нужен для aria-labelledby, связь заголовка и секции для доступности -->
+      <h2 id="charts-heading" class="section-title">Справка по графикам и аналитике</h2>
+      <p class="chart-analysis" style="margin-bottom:1.5rem;">
+        Значок <strong>⛶</strong> в углу карточки открывает график <strong>крупно</strong>. Под каждым графиком есть краткий вывод, таблица с цифрами и пояснение к шкале.
+      </p>
+
+      <!-- Часть 1: спрос и риски -->
+      <div class="charts-part">
+        <h3 class="charts-part-title" id="charts-part-1">Часть 1. Спрос и автоматизация</h3>
+        <p class="charts-part-intro">
+          Давайте посмотрим, <strong>как меняется спрос</strong> на разные типы работ с 2018 по 2025 год: рутина сжимается, а профессии связанные с аналитикой и творчеством растут.
+          Рядом расположена наглядная шкала <strong>риска автоматизации</strong> для разных профессий: чем выше процент, тем больше задач может взять на себя ИИ или программы.
+        </p>
+        <div class="charts-grid">
+        <!-- График 1 линии, canvas это холст, Chart.js рисует внутрь него -->
+        <article class="chart-card" data-chart-id="1">
+          <div class="chart-card-header">
+            <h3>Динамика спроса на профессии (2018–2025)</h3>
+            <div class="chart-actions">
+              <!-- data-zoom-chart, номер графика для JavaScript, какой открыть крупно -->
+              <button type="button" class="zoom-btn" data-zoom-chart="1" title="Увеличить график" aria-label="Увеличить график 1">⛶</button>
+            </div>
+          </div>
+          <div class="chart-wrap">
+            <!-- id chart1, по нему скрипт находит холст и строит диаграмму -->
+            <canvas id="chart1"></canvas>
+          </div>
+          <p class="chart-analysis">
+            Ручной труд и рутинное обслуживание клиентов постепенно сдают позиции, а аналитика и творческие задачи растут — компании ищут людей, которые умеют работать вместе с ИИ.
+          </p>
+          <div class="chart-data-sheet" aria-label="Таблица данных графика 1">
+            <table>
+              <thead><tr><th>Год</th><th>Ручной труд</th><th>Аналитика</th><th>Творчество</th><th>Клиенты</th></tr></thead>
+              <tbody>
+                <tr><td>2018</td><td>80</td><td>50</td><td>40</td><td>70</td></tr>
+                <tr><td>2019</td><td>77</td><td>55</td><td>45</td><td>67</td></tr>
+                <tr><td>2020</td><td>72</td><td>62</td><td>50</td><td>64</td></tr>
+                <tr><td>2021</td><td>65</td><td>70</td><td>55</td><td>60</td></tr>
+                <tr><td>2022</td><td>62</td><td>76</td><td>58</td><td>57</td></tr>
+                <tr><td>2023</td><td>58</td><td>81</td><td>61</td><td>54</td></tr>
+                <tr><td>2024</td><td>56</td><td>83</td><td>63</td><td>52</td></tr>
+                <tr><td>2025</td><td>55</td><td>85</td><td>65</td><td>50</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="chart-data-caption">Индекс значение спроса равен 100, это средний уровень 2018 года по рынку.</p>
+        </article>
+
+        <!-- График 2: горизонтальные столбцы (риск автоматизации) -->
+        <article class="chart-card" data-chart-id="2">
+          <div class="chart-card-header">
+            <h3>Риск автоматизации профессий в процентах</h3>
+            <div class="chart-actions">
+              <button type="button" class="zoom-btn" data-zoom-chart="2" title="Увеличить график" aria-label="Увеличить график 2">⛶</button>
+            </div>
+          </div>
+          <div class="chart-wrap">
+            <canvas id="chart2"></canvas>
+          </div>
+          <p class="chart-analysis">
+            Чем больше задач можно описать чёткими правилами или скопировать из примеров, тем выше доля работы, которую может взять на себя ИИ.
+            Творческие профессии с уникальным стилем пока имеют меньший «риск по шкале автоматизации», но инструменты тоже меняют темп работы.
+          </p>
+          <div class="chart-data-sheet" aria-label="Таблица данных графика 2">
+            <table>
+              <thead><tr><th>Профессия / сфера</th><th>Риск %</th><th>Комментарий</th></tr></thead>
+              <tbody>
+                <tr><td>Кассиры</td><td>90</td><td>самообслуживание</td></tr>
+                <tr><td>Операторы колл‑центра</td><td>85</td><td>боты + речь</td></tr>
+                <tr><td>Переводчики (общий)</td><td>70</td><td>нейро + вычитка</td></tr>
+                <tr><td>Журналисты новостей</td><td>65</td><td>шаблонные заметки</td></tr>
+                <tr><td>Бухгалтеры (рутина)</td><td>60</td><td>учёт и отчёты</td></tr>
+                <tr><td>Юристы (типовые договоры)</td><td>55</td><td>черновики ИИ</td></tr>
+                <tr><td>Водители (дальние рейсы)</td><td>45</td><td>частично автопилот</td></tr>
+                <tr><td>Дизайнеры</td><td>30</td><td>вкус, бриф</td></tr>
+                <tr><td>Врачи (диагностика)</td><td>25</td><td>ответственность у человека</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="chart-data-caption">Тут процент - это доля задач, которые теоретически можно автоматизировать.</p>
+        </article>
+        </div>
+      </div>
+
+      <!-- Часть 2: новые роли и зарплаты -->
+      <div class="charts-part">
+        <h3 class="charts-part-title" id="charts-part-2">Часть 2. Новые профессии и зарплаты</h3>
+        <p class="charts-part-intro">
+          Здесь видно, как быстро растёт "экосистема" вакансий <strong>вокруг ИИ</strong> (данные, промпты, безопасность моделей) всё это +- с осторожным прогнозом на 2026–2027 годы на графике.
+          Второй график показывает, как ИИ может по-разному влиять на <strong>индекс значения зарплаты</strong> в отдельных сферах: где растёт ценность редких навыков, а где давит автоматизация рутины.
+        </p>
+        <div class="charts-grid">
+        <!-- График 3: линия роста вакансий вокруг ИИ + прогноз пунктиром -->
+        <article class="chart-card" data-chart-id="3">
+          <div class="chart-card-header">
+            <h3>Рост профессий, связанных с ИИ (2020–2027)</h3>
+            <div class="chart-actions">
+              <button type="button" class="zoom-btn" data-zoom-chart="3" title="Увеличить график" aria-label="Увеличить график 3">⛶</button>
+            </div>
+          </div>
+          <div class="chart-wrap">
+            <canvas id="chart3"></canvas>
+          </div>
+          <p class="chart-analysis">
+            С 2020 года выросли вакансии вокруг данных, машинного обучения, промпт-инжиниринга и этики ИИ — это новая «экосистема» работы рядом с моделями.
+            Значения 2026–2027 на графике примерный прогноз, чтобы показать ожидаемое продолжение тренда.
+          </p>
+          <div class="chart-data-sheet" aria-label="Таблица данных графика 3">
+            <table>
+              <thead><tr><th>Год</th><th>Индекс</th><th>Примечание</th></tr></thead>
+              <tbody>
+                <tr><td>2020</td><td>10</td><td>низкая база</td></tr>
+                <tr><td>2021</td><td>14</td><td>рост интереса</td></tr>
+                <tr><td>2022</td><td>25</td><td>ChatGPT и вау-эффект</td></tr>
+                <tr><td>2023</td><td>36</td><td>массовые внедрения</td></tr>
+                <tr><td>2024</td><td>50</td><td>роли вокруг LLM</td></tr>
+                <tr><td>2025</td><td>70</td><td>зрелые команды ИИ</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="chart-data-caption">2020 = 10 это стартовое значение.</p>
+        </article>
+
+        <!-- График 4, столбики база и сейчас по сферам -->
+        <article class="chart-card" data-chart-id="4">
+          <div class="chart-card-header">
+            <h3>Изменение зарплат (Значение зарплаты: было "100" -> "сейчас")</h3>
+            <div class="chart-actions">
+              <button type="button" class="zoom-btn" data-zoom-chart="4" title="Увеличить график" aria-label="Увеличить график 4">⛶</button>
+            </div>
+          </div>
+          <div class="chart-wrap">
+            <canvas id="chart4"></canvas>
+          </div>
+          <p class="chart-analysis">
+            В IT часто растёт премия за навыки, связанные с ИИ, а в бухгалтерии типовые операции дешевеют из‑за автоматизации.
+            На графике "0%"" показывает: часть заказов уходит ИИ, часть — дорогим авторам с сильным брендом, в среднем значение может почти не сдвинуться.
+          </p>
+          <div class="chart-data-sheet" aria-label="Таблица данных графика 4">
+            <table>
+              <thead><tr><th>Сфера</th><th>База</th><th>Сейчас</th><th>Δ</th></tr></thead>
+              <tbody>
+                <tr><td>Инженерия / ML</td><td>100</td><td>130</td><td>+30%</td></tr>
+                <tr><td>IT (разработка)</td><td>100</td><td>125</td><td>+25%</td></tr>
+                <tr><td>Маркетинг (цифра)</td><td>100</td><td>118</td><td>+18%</td></tr>
+                <tr><td>Дизайн</td><td>100</td><td>110</td><td>+10%</td></tr>
+                <tr><td>Юристы (общий)</td><td>100</td><td>102</td><td>+2%</td></tr>
+                <tr><td>Копирайтинг</td><td>100</td><td>100</td><td>0%</td></tr>
+                <tr><td>Поддержка L1–L2</td><td>100</td><td>92</td><td>−8%</td></tr>
+                <tr><td>Бухгалтерия</td><td>100</td><td>95</td><td>−5%</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="chart-data-caption">Усреднённое значение по вакансиям 2023–2025.</p>
+        </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Примеры профессий тремя списками-карточками -->
+    <section class="professions animate-in delay-2" aria-labelledby="prof-heading">
+      <h2 id="prof-heading" class="section-title">Примеры профессий</h2>
+
+      <!-- Подзаголовок + сетка карточек -->
+      <div class="prof-block">
+        <h2>Исчезающие или сильно сокращающиеся</h2>
+        <div class="cards-row">
+          <div class="prof-card"><span class="tag tag-down">Риск высокий</span><h4>Кассиры в магазинах</h4><p>Самообслуживание, онлайн‑заказы и бесконтактная оплата снижают число касс.</p></div>
+          <div class="prof-card"><span class="tag tag-down">Риск высокий</span><h4>Операторы колл‑центра (шаблонные ответы)</h4><p>Чат‑боты и речевой ИИ закрывают часть типовых обращений.</p></div>
+          <div class="prof-card"><span class="tag tag-down">Сокращение</span><h4>Наборщики текстов без редактуры</h4><p>Генерация черновиков ИИ удешевляет простой контент.</p></div>
+          <div class="prof-card"><span class="tag tag-down">Сокращение</span><h4>Простой перевод</h4><p>Нейроперевод + вычитка заменяет часть рутинных заказов.</p></div>
+        </div>
+      </div>
+
+      <div class="prof-block">
+        <h2>Появляющиеся и быстро растущие</h2>
+        <div class="cards-row">
+          <div class="prof-card"><span class="tag tag-up">Новое</span><h4>Инженер по промптам (prompt engineer)</h4><p>Умеет формулировать задачи для моделей и проверять качество ответов.</p></div>
+          <div class="prof-card"><span class="tag tag-up">Новое</span><h4>Специалист по данным для ИИ</h4><p>Готовит датасеты, следит за качеством и безопасностью обучения.</p></div>
+          <div class="prof-card"><span class="tag tag-up">Рост</span><h4>Аудитор решений ИИ (AI governance)</h4><p>Правила, риски, соответствие законам при внедрении ИИ в компании.</p></div>
+          <div class="prof-card"><span class="tag tag-up">Рост</span><h4>Специалист по человеко‑машинному интерфейсу</h4><p>Делает продукты понятными: где ИИ помогает, а где нужен человек.</p></div>
+        </div>
+      </div>
+
+      <div class="prof-block">
+        <h2>Трансформирующиеся</h2>
+        <div class="cards-row">
+          <div class="prof-card"><span class="tag tag-mid">Меняется</span><h4>Врач / диагностика</h4><p>ИИ помогает по снимкам и анализам, но решение и ответственность остаются за врачом.</p></div>
+          <div class="prof-card"><span class="tag tag-mid">Меняется</span><h4>Дизайнер</h4><p>Больше итераций с генеративными инструментами, выше требования к вкусу и концепции.</p></div>
+          <div class="prof-card"><span class="tag tag-mid">Меняется</span><h4>Учитель</h4><p>Новые методы проверки и персонализации заданий, фокус на навыках, а не на зазубривании.</p></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="animate-in delay-3">
+    ПРАКТИЧЕСКАЯ ЧАСТЬ ПРОЕКТА | АЛЕКСАНДР КИРИЛЛОВ ВЛАДИМИРОВИЧ | 2026
+  </footer>
+
+  <div class="zoom-overlay" id="zoomOverlay" aria-hidden="true">
+    <div class="zoom-box" id="zoomBox" role="dialog" aria-modal="true" aria-labelledby="zoomTitle">
+      <div class="zoom-head">
+        <!-- Заголовок подставляет JavaScript в зависимости от номера графика -->
+        <h2 id="zoomTitle">График</h2>
+        <button type="button" class="modal-close" id="zoomClose" aria-label="Закрыть увеличение">×</button>
+      </div>
+      <div class="zoom-chart-wrap">
+        <!-- Отдельный canvas: сюда рисуется копия графика в увеличенном виде -->
+        <canvas id="chartZoom"></canvas>
+      </div>
+      <p class="zoom-hint">Закрыть: крестик или клавиша Escape.</p>
+    </div>
+  </div>
+
+  <script>
+
+    // Раздел 1. Переключение тёмной и светлой темы
+    const themeBtn = document.getElementById("themeToggle");
+
+    // Если light истина, включаем светлую тему, иначе тёмную
+    function applyTheme(light) {
+      // classList.toggle добавляет класс, если второй аргумент true, и убирает, если false
+      document.body.classList.toggle("theme-light", light);
+      // Меняем текст на кнопке, чтобы было понятно, какая тема сейчас активна
+      themeBtn.textContent = light ? "Тема: светлая ✓" : "Тема: тёмная ✓";
+      // Если графики уже нарисованы, перекрасим подписи, функция объявлена ниже
+      if (window.__chartsRefreshTheme) window.__chartsRefreshTheme();
+    }
+
+    // Клик по кнопке темы, берём текущее состояние и меняем на противоположное
+    themeBtn.addEventListener("click", function () {
+      applyTheme(!document.body.classList.contains("theme-light"));
+    });
+
+    // Цвет цифр и подписей на осях графика, разный для светлой и тёмной темы
+    function chartTextColor() {
+      return document.body.classList.contains("theme-light") ? "#334155" : "#cbd5e1";
+    }
+
+    // Цвет сетки на графике (линии на фоне)
+    function chartGridColor() {
+      return document.body.classList.contains("theme-light")
+        ? "rgba(100, 116, 139, 0.2)"
+        : "rgba(148, 163, 184, 0.15)";
+    }
+
+    // Раздел 2. Всплывающее окно с крупным графиком
+    // Полупрозрачный фон на весь экран
+    const zoomOverlay = document.getElementById("zoomOverlay");
+
+    // Когда открыто окно поверх сайта, отключаем прокрутку страницы под ним (так удобнее читать)
+    function syncBodyScroll() {
+      document.body.style.overflow = zoomOverlay.classList.contains("is-open") ? "hidden" : "";
+    }
+
+    // Внутренняя коробка окна и заголовок
+    const zoomBox = document.getElementById("zoomBox");
+    const zoomTitle = document.getElementById("zoomTitle");
+    const zoomClose = document.getElementById("zoomClose");
+
+    // Словарь заголовков, ключи от 1 до 4 совпадают с номером в атрибуте data-zoom-chart
+    const ZOOM_TITLES = {
+      1: "Динамика спроса (крупно)",
+      2: "Риск автоматизации (крупно)",
+      3: "Рост профессий вокруг ИИ (крупно)",
+      4: "Индексы зарплат (крупно)"
+    };
+
+    let zoomChart = null;
+
+    function closeChartZoom() {
+      zoomOverlay.classList.remove("is-open");
+      zoomOverlay.setAttribute("aria-hidden", "true");
+      if (zoomChart) {
+        zoomChart.destroy(); // освобождаем память и убираем старый график с canvas
+        zoomChart = null;
+      }
+      syncBodyScroll();
+    }
+
+    // id приходит строкой от единицы до четырёх из атрибута data-zoom-chart в HTML
+    function openChartZoom(id) {
+      const canvas = document.getElementById("chartZoom");
+      if (!canvas || !ZOOM_TITLES[id]) return; // защита, если нет canvas или неизвестный номер, выходим
+
+      zoomTitle.textContent = ZOOM_TITLES[id];
+
+      // Если окно открывали раньше, старый график нужно удалить перед новым
+      if (zoomChart) {
+        zoomChart.destroy();
+        zoomChart = null;
+      }
+
+      const tc = chartTextColor();
+      const gc = chartGridColor();
+      // buildChartConfig это наша функция ниже, она возвращает описание графика для Chart.js
+      const cfg = buildChartConfig(id, tc, gc, "zoom");
+      // getContext с параметром 2d включает плоский режим рисования на canvas
+      const ctx = canvas.getContext("2d");
+      zoomChart = new Chart(ctx, cfg);
+
+      zoomOverlay.classList.add("is-open");
+      zoomOverlay.setAttribute("aria-hidden", "false");
+      syncBodyScroll();
+
+      // Два раза подряд в следующем кадре анимации, чтобы браузер успел посчитать размеры окна
+      requestAnimationFrame(function () {
+        if (zoomChart) zoomChart.resize();
+        requestAnimationFrame(function () {
+          if (zoomChart) zoomChart.resize();
+        });
+      });
+    }
+
+    // Крестик закрывает окно
+    zoomClose.addEventListener("click", closeChartZoom);
+
+    // Клик по тёмному фону, но не по белой карточке, тоже закрывает окно
+    zoomOverlay.addEventListener("click", function (e) {
+      if (e.target === zoomOverlay) closeChartZoom();
+    });
+
+    // Клик по белой карточке не должен всплывать наружу, иначе окно закроется сразу
+    zoomBox.addEventListener("click", function (e) {
+      e.stopPropagation();
+    });
+
+    // Делегирование, слушаем весь документ, но реагируем только если кликнули по кнопке с data-zoom-chart
+    document.addEventListener("click", function (e) {
+      const z = e.target.closest("[data-zoom-chart]");
+      if (z) {
+        e.preventDefault();
+        e.stopPropagation();
+        openChartZoom(z.getAttribute("data-zoom-chart"));
+      }
+    });
+
+    // Escape на клавиатуре закрывает всплывающее окно, это привычное правило в интерфейсах
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && zoomOverlay.classList.contains("is-open")) {
+        closeChartZoom();
+      }
+    });
+
+    // Раздел 3. Общие настройки библиотеки Chart.js
+    // Эти значения применятся ко всем графикам, если не переопределить внутри конкретного графика
+    Chart.defaults.animation.duration = 1100; // миллисекунды, длительность анимации появления
+    Chart.defaults.animation.easing = "easeOutQuart"; // тип плавности, замедление в конце
+    Chart.defaults.font.family = "'Segoe UI', system-ui, sans-serif";
+
+    // Массив из четырёх маленьких графиков на странице с id chart1, chart2 и так далее
+    const chartInstances = [];
+
+    // Оси X и Y с одинаковыми правилами для линейных графиков в первой части и для графика 3
+    function commonScales(tc, gc, tickFont) {
+      return {
+        x: {
+          ticks: { color: tc, font: { size: tickFont } },
+          grid: { color: gc }
+        },
+        y: {
+          ticks: { color: tc, font: { size: tickFont } },
+          grid: { color: gc }
+        }
+      };
+    }
+
+    function buildChartConfig(id, tc, gc, mode) {
+      const zoom = mode === "zoom";
+      // На большом графике шрифт чуть крупнее, читать легче
+      const tickFs = zoom ? 12 : 9;
+      const legFs = zoom ? 13 : 10;
+      const pointR = zoom ? 5 : 2;
+      const scalesXY = commonScales(tc, gc, tickFs);
+
+      // Number из строки делает число, так проще писать условие if
+      const n = Number(id);
+
+      // График 1, линии спроса по годам
+      if (n === 1) {
+        return {
+          type: "line", // линейный график
+          data: {
+            labels: ["2018", "2019", "2020", "2021", "2022", "2023", "2024", "2025"], // подписи по оси X
+            datasets: [
+              { label: "Ручной труд", data: [80, 77, 72, 65, 62, 58, 56, 55], borderColor: "#f87171", tension: 0.35, fill: false, pointRadius: pointR },
+              { label: "Аналитика", data: [50, 55, 62, 70, 76, 81, 83, 85], borderColor: "#38bdf8", tension: 0.35, fill: false, pointRadius: pointR },
+              { label: "Творчество", data: [40, 45, 50, 55, 58, 61, 63, 65], borderColor: "#a78bfa", tension: 0.35, fill: false, pointRadius: pointR },
+              { label: "Клиентский сервис", data: [70, 67, 64, 60, 57, 54, 52, 50], borderColor: "#fbbf24", tension: 0.35, fill: false, pointRadius: pointR }
+            ]
+          },
+          options: {
+            responsive: true, // подстраиваться под ширину родителя
+            maintainAspectRatio: false, // высоту задаём мы в CSS (.chart-wrap)
+            interaction: { mode: "index", intersect: false }, // подсказка при наведении удобнее по столбцу года
+            plugins: {
+              legend: { labels: { color: tc, font: { size: legFs } }, position: zoom ? "top" : "bottom" },
+              tooltip: { enabled: true } // всплывающие подсказки включены
+            },
+            scales: scalesXY
+          }
+        };
+      }
+
+      // График 2, горизонтальные столбцы
+      if (n === 2) {
+        const labels2 = [
+          "Кассиры",
+          "Архивариусы",
+          "Колл‑центр",
+          "Набор текста",
+          "HR: резюме",
+          "Перевод",
+          "Журналисты",
+          "Бухгалтеры",
+          "Юристы",
+          "Водители",
+          "Дизайн",
+          "Врачи"
+        ];
+        const vals2 = [90, 88, 85, 82, 75, 70, 65, 60, 55, 45, 30, 25];
+        const cols2 = ["#f87171", "#fb923c", "#38bdf8", "#94a3b8", "#a78bfa", "#fbbf24", "#f472b6", "#818cf8", "#34d399", "#2dd4bf", "#4ade80", "#22c55e"];
+        return {
+          type: "bar",
+          data: {
+            labels: labels2,
+            datasets: [{ label: "Риск %", data: vals2, backgroundColor: cols2, borderRadius: 6 }]
+          },
+          options: {
+            indexAxis: "y", // столбцы лежат горизонтально, категории на оси Y
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false }, tooltip: { callbacks: { label: function (c) { return c.parsed.x + "%"; } } } },
+            scales: {
+              x: {
+                max: 100,
+                ticks: { color: tc, font: { size: tickFs } },
+                grid: { color: gc }
+              },
+              y: {
+                ticks: { color: tc, font: { size: zoom ? 11 : 8 }, autoSkip: false }, // не пропускать подписи профессий
+                grid: { display: false }
+              }
+            }
+          }
+        };
+      }
+
+      // График 3, одна линия и пунктир на прогнозе
+      if (n === 3) {
+        return {
+          type: "line",
+          data: {
+            labels: ["2020", "2021", "2022", "2023", "2024", "2025", "2026", "2027"],
+            datasets: [{
+              label: "Индекс вакансий ИИ",
+              data: [10, 14, 25, 36, 50, 70, 85, 100],
+              borderColor: "#4ade80",
+              backgroundColor: "rgba(74,222,128,0.22)",
+              tension: 0.35,
+              fill: true, // заливка под линией
+              pointRadius: pointR,
+              segment: {
+                // borderDash делает линию пунктирной на выбранных отрезках
+                borderDash: function (ctx) {
+                  // p0DataIndex это номер точки слева у отрезка, начиная с пятого рисуем прогноз пунктиром
+                  return ctx.p0DataIndex >= 5 ? [7, 5] : undefined;
+                }
+              }
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: { labels: { color: tc, font: { size: legFs } } },
+              tooltip: {
+                callbacks: {
+                  label: function (ctx) {
+                    const isForecast = ctx.dataIndex >= 6; // последние два года в данных это прогноз
+                    return (isForecast ? "Прогноз: " : "") + "Индекс: " + ctx.parsed.y;
+                  }
+                }
+              }
+            },
+            scales: scalesXY
+          }
+        };
+      }
+
+      // График 4, два набора столбиков база и сейчас
+      if (n === 4) {
+        const labels4 = ["ML / Data", "IT dev", "Маркетинг", "Дизайн", "Юристы", "Копирайт", "Support", "Бухгалтерия"];
+        return {
+          type: "bar",
+          data: {
+            labels: labels4,
+            datasets: [
+              { label: "База (2019–2020)", data: [100, 100, 100, 100, 100, 100, 100, 100], backgroundColor: "rgba(148,163,184,0.42)", borderRadius: 5 },
+              {
+                label: "Сейчас (2024–2025)",
+                data: [130, 125, 118, 110, 102, 100, 92, 95],
+                backgroundColor: ["#0ea5e9", "#38bdf8", "#f97316", "#a78bfa", "#4ade80", "#94a3b8", "#f87171", "#fb7185"],
+                borderRadius: 5
+              }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { labels: { color: tc, font: { size: legFs } } } },
+            scales: {
+              x: {
+                ticks: { color: tc, font: { size: zoom ? 11 : 8 }, maxRotation: zoom ? 30 : 55, minRotation: 0 },
+                grid: { color: gc }
+              },
+              y: {
+                beginAtZero: true, // ось Y начинается с нуля, столбики честнее сравниваются
+                suggestedMax: 140,
+                ticks: { color: tc, font: { size: tickFs } },
+                grid: { color: gc }
+              }
+            }
+          }
+        };
+      }
+
+      return null; // если номер не от 1 до 4, вернём пустоту
+    }
+
+    // Создаём 4 маленьких графика при первой загрузке страницы
+    function createCharts() {
+      // На всякий случай уничтожаем старые (если функцию вызовут повторно)
+      chartInstances.forEach(function (c) {
+        c.destroy();
+      });
+      chartInstances.length = 0; // очищаем массив, длина = 0
+
+      const tc = chartTextColor();
+      const gc = chartGridColor();
+
+      // Цикл for, переменная i примет значения 1, 2, 3, 4
+      for (let i = 1; i <= 4; i++) {
+        const el = document.getElementById("chart" + i); // склеиваем chart и номер, получится chart1
+        if (!el) continue; // если элемента нет, пропускаем шаг цикла
+        const cfg = buildChartConfig(i, tc, gc, "card");
+        chartInstances.push(new Chart(el.getContext("2d"), cfg)); // push добавляет в конец массива
+      }
+    }
+
+    // Обновляем цвета подписей/сетки у уже созданного графика (нужно при смене темы)
+    function applyThemeToChart(chart) {
+      if (!chart || !chart.options) return;
+      const tc = chartTextColor();
+      const gc = chartGridColor();
+      const opts = chart.options;
+
+      if (opts.plugins && opts.plugins.legend && opts.plugins.legend.labels) {
+        opts.plugins.legend.labels.color = tc;
+      }
+
+      // forEach перебирает массив из двух строк x и y, это две оси координат
+      ["x", "y"].forEach(function (axis) {
+        if (opts.scales && opts.scales[axis]) {
+          if (opts.scales[axis].ticks) opts.scales[axis].ticks.color = tc;
+          // У некоторых графиков сетка по оси выключена через display false, цвет тогда не трогаем
+          if (opts.scales[axis].grid && opts.scales[axis].grid.display !== false) {
+            opts.scales[axis].grid.color = gc;
+          }
+        }
+      });
+      chart.update(); // перерисовать
+    }
+
+    // Вешаем функцию на window, чтобы её можно было вызвать из applyTheme выше (порядок объявлений не ломается)
+    window.__chartsRefreshTheme = function () {
+      chartInstances.forEach(applyThemeToChart);
+      if (zoomChart) applyThemeToChart(zoomChart);
+    };
+
+    // После поворота телефона или изменения ширины окна пересчитываем canvas графиков с небольшой задержкой
+    let resizeDebounce = null;
+    function resizeAllCharts() {
+      chartInstances.forEach(function (ch) {
+        if (ch) ch.resize();
+      });
+      if (zoomChart) zoomChart.resize();
+    }
+    window.addEventListener("resize", function () {
+      clearTimeout(resizeDebounce);
+      resizeDebounce = setTimeout(resizeAllCharts, 120);
+    });
+    window.addEventListener("orientationchange", function () {
+      setTimeout(resizeAllCharts, 200);
+    });
+
+    createCharts();
+  </script>
+</body>
+</html>
